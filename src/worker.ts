@@ -5,6 +5,7 @@ import { coletarClaude } from './coleta/claude.ts'
 import { coletarCodex } from './coleta/codex.ts'
 import { coletarGemini } from './coleta/gemini.ts'
 import { coletarCursor } from './coleta/cursor.ts'
+import { coletarAntigravity } from './coleta/antigravity.ts'
 import { coletarCommits } from './coleta/git.ts'
 import { reunirColetas, type RegistroUso, type Sessao } from './coleta/leitor.ts'
 import { listaDePastas } from './coleta/projeto.ts'
@@ -27,6 +28,7 @@ type Config = {
   pastasCodex: string
   pastasGemini: string
   pastasCursor: string
+  pastasAntigravity: string
   pastasRepos: string
   emailsGit: string
   idioma: string
@@ -44,6 +46,7 @@ const PADRAO: Config = {
   pastasCodex: '~/.codex',
   pastasGemini: '~/.gemini',
   pastasCursor: '~/.cursor',
+  pastasAntigravity: '~/.gemini/antigravity-cli, ~/Library/Application Support/orca/agy-sessions',
   pastasRepos: '~/dev',
   emailsGit: '',
   idioma: 'auto',
@@ -281,7 +284,8 @@ export default function activate(orca: OrcaWorkerApi): void {
           coletarClaude(listaDePastas(c.pastasClaude, PADRAO.pastasClaude)),
           coletarCodex(listaDePastas(c.pastasCodex, PADRAO.pastasCodex)),
           coletarGemini(listaDePastas(c.pastasGemini, PADRAO.pastasGemini)),
-          coletarCursor(listaDePastas(c.pastasCursor, PADRAO.pastasCursor))
+          coletarCursor(listaDePastas(c.pastasCursor, PADRAO.pastasCursor)),
+          coletarAntigravity(listaDePastas(c.pastasAntigravity, PADRAO.pastasAntigravity))
         ]
         return reunirColetas(caches)
       })().finally(() => {

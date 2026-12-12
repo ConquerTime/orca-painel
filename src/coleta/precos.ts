@@ -1,5 +1,6 @@
-// Preço por milhão de tokens (API Anthropic, primeira parte). É uma ESTIMATIVA: num plano de
-// assinatura (Pro/Max) você não paga por token, mas o número mostra o "valor" do que foi usado.
+// Preço por milhão de tokens (APIs Anthropic e Gemini com tabela pública conhecida).
+// É uma ESTIMATIVA: num plano de assinatura (Pro/Max) você não paga por token, mas o número
+// mostra o "valor" do que foi usado.
 // Escrita de cache: 1,25x a entrada (5 min) e 2x (1 h). Leitura de cache: valor da tabela.
 
 type Preco = { entrada: number; saida: number; leituraCache: number }
@@ -13,7 +14,14 @@ const TABELA: [RegExp, Preco][] = [
   [/sonnet/, { entrada: 3, saida: 15, leituraCache: 0.3 }],
   [/haiku-5/, { entrada: 0.1, saida: 0.5, leituraCache: 0.01 }],
   [/haiku-4|haiku-3-5/, { entrada: 1, saida: 5, leituraCache: 0.1 }],
-  [/haiku/, { entrada: 0.25, saida: 1.25, leituraCache: 0.03 }]
+  [/haiku/, { entrada: 0.25, saida: 1.25, leituraCache: 0.03 }],
+  [/gemini-3\.1-pro|gemini-3(?:\.0)?-pro/, { entrada: 2, saida: 12, leituraCache: 0.2 }],
+  [/gemini-3(?:\.0)?-flash/, { entrada: 0.5, saida: 3, leituraCache: 0.05 }],
+  [/gemini-2\.5-pro/, { entrada: 1.25, saida: 10, leituraCache: 0.125 }],
+  [/gemini-2\.5-flash-lite/, { entrada: 0.1, saida: 0.4, leituraCache: 0.01 }],
+  [/gemini-2\.5-flash/, { entrada: 0.3, saida: 2.5, leituraCache: 0.03 }],
+  [/gemini-2\.0-flash-lite/, { entrada: 0.075, saida: 0.3, leituraCache: 0.0075 }],
+  [/gemini-2\.0-flash/, { entrada: 0.1, saida: 0.4, leituraCache: 0.025 }]
 ]
 
 export type Uso = {
@@ -24,9 +32,10 @@ export type Uso = {
   leituraCache: number
 }
 
-/** Custo estimado em US$, ou null quando o modelo não tem preço conhecido (ex.: Codex/GPT). */
+/** Custo estimado em US$, ou null quando o modelo não tem preço conhecido (ex.: Codex/GPT ou codinomes internos). */
 export function custoEstimado(modelo: string, uso: Uso): number | null {
-  const achado = TABELA.find(([padrao]) => padrao.test(modelo))
+  const normalizado = modelo.toLowerCase()
+  const achado = TABELA.find(([padrao]) => padrao.test(normalizado))
   if (!achado) return null
   const p = achado[1]
   const porMilhao =

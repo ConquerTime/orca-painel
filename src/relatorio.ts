@@ -102,15 +102,15 @@ function totaisSimples(usos: RegistroUso[], sessoes: Sessao[], p: Periodo) {
 }
 
 function custoDe(r: RegistroUso): number | null {
-  // O preço Anthropic direto não representa o intermediário usado por outro agente.
-  if (r.f !== 'claude') return null
+  // O preço direto da API só se aplica a agentes com modelos tabelados aqui.
+  if (r.f !== 'claude' && r.f !== 'antigravity') return null
   return custoEstimado(r.m, { entrada: r.u[0], saida: r.u[1], escritaCache5m: r.u[2], escritaCache1h: r.u[3], leituraCache: r.u[4] })
 }
 
 export function montarRelatorio(e: Entrada): Relatorio {
   const { periodo: p } = e
   const dentro = (t: number) => t >= p.inicio && t < p.fim
-  const ferramenta = ['claude', 'codex', 'gemini', 'cursor'].includes(e.ferramenta ?? '') ? e.ferramenta! : null
+  const ferramenta = ['claude', 'codex', 'gemini', 'cursor', 'antigravity'].includes(e.ferramenta ?? '') ? e.ferramenta! : null
   const usos = e.usos.filter((r) => !ferramenta || r.f === ferramenta)
   const sessoesEntrada = e.sessoes.filter((s) => !ferramenta || s.f === ferramenta)
   const ferramentasDisponiveis = [...new Set([

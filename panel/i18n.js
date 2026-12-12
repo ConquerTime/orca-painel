@@ -194,7 +194,7 @@
     participacaoProjeto: 'Participação por projeto', tokensPorIA: 'tokens por IA', tokensDetalhados: 'Detalhes de tokens',
     entradaTokens: 'Entrada', saidaTokens: 'Saída', escritaCache: 'Escrita de cache', leituraCache: 'Leitura de cache',
     precoIndisponivel: 'Preço indisponível', tokensIndisponiveis: 'Tokens indisponíveis', tokensParciais: 'tokens · dados parciais', estimativaParcial: 'estimativa parcial',
-    custoParcialNota: 'Custo parcial: somente modelos Claude com preço conhecido estão incluídos.',
+    custoParcialNota: 'Custo parcial: somente modelos com preço conhecido estão incluídos.',
     semPrecoNota: 'O consumo foi registrado, mas não há estimativa de preço para os modelos selecionados.',
     semTokensNota: (n) => `${n} sessão(ões) sem contadores de tokens no histórico. O total inclui somente os dados informados; atividade e sessões continuam disponíveis.`
   })
@@ -203,7 +203,7 @@
     participacaoProjeto: 'Usage by project', tokensPorIA: 'tokens by agent', tokensDetalhados: 'Token details',
     entradaTokens: 'Input', saidaTokens: 'Output', escritaCache: 'Cache writes', leituraCache: 'Cache reads',
     precoIndisponivel: 'Price unavailable', tokensIndisponiveis: 'Tokens unavailable', tokensParciais: 'tokens · partial data', estimativaParcial: 'partial estimate',
-    custoParcialNota: 'Partial cost: includes only Claude models with known prices.',
+    custoParcialNota: 'Partial cost: includes only models with known prices.',
     semPrecoNota: 'Usage was recorded, but no price estimate is available for the selected models.',
     semTokensNota: (n) => `${n} session(s) without token counters in their history. Totals include only reported usage; activity and sessions remain available.`
   })
@@ -212,7 +212,7 @@
     participacaoProjeto: 'Uso por proyecto', tokensPorIA: 'tokens por IA', tokensDetalhados: 'Detalles de tokens',
     entradaTokens: 'Entrada', saidaTokens: 'Salida', escritaCache: 'Escritura de caché', leituraCache: 'Lectura de caché',
     precoIndisponivel: 'Precio no disponible', tokensIndisponiveis: 'Tokens no disponibles', tokensParciais: 'tokens · datos parciales', estimativaParcial: 'estimación parcial',
-    custoParcialNota: 'Costo parcial: solo incluye modelos Claude con precio conocido.',
+    custoParcialNota: 'Costo parcial: solo incluye modelos con precio conocido.',
     semPrecoNota: 'Se registró el consumo, pero no hay una estimación de precio para los modelos seleccionados.',
     semTokensNota: (n) => `${n} sesión(es) sin contadores de tokens en su historial. El total solo incluye el uso informado; la actividad y las sesiones siguen disponibles.`
   })
@@ -221,7 +221,7 @@
     participacaoProjeto: '各项目用量', tokensPorIA: '各代理 token', tokensDetalhados: 'Token 详情',
     entradaTokens: '输入', saidaTokens: '输出', escritaCache: '缓存写入', leituraCache: '缓存读取',
     precoIndisponivel: '暂无价格', tokensIndisponiveis: '暂无 token 数据', tokensParciais: 'token · 部分数据', estimativaParcial: '部分估算',
-    custoParcialNota: '部分费用：仅包含价格已知的 Claude 模型。',
+    custoParcialNota: '部分费用：仅包含价格已知的模型。',
     semPrecoNota: '用量已记录，但所选模型暂无价格估算。',
     semTokensNota: (n) => `${n} 个会话的历史记录没有 token 计数。总量仅包含已报告的用量；仍可查看活动和会话。`
   })

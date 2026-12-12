@@ -14,7 +14,13 @@
   const SEM_PASTA = '(sem pasta)'
 
   const estado = { tipo: 'dia', deslocamento: 0, aba: 'resumo', ferramenta: null, relatorio: null, pomodoro: null, tarefas: [], cores: new Map() }
-  const IAS = { claude: { nome: 'Claude Code', cor: '#e0a47e' }, codex: { nome: 'Codex', cor: '#67c7ac' }, gemini: { nome: 'Gemini CLI', cor: '#84b4f8' }, cursor: { nome: 'Cursor CLI', cor: '#c4a5ef' } }
+  const IAS = {
+    claude: { nome: 'Claude Code', cor: '#e0a47e' },
+    codex: { nome: 'Codex', cor: '#67c7ac' },
+    gemini: { nome: 'Gemini CLI', cor: '#84b4f8' },
+    cursor: { nome: 'Cursor CLI', cor: '#c4a5ef' },
+    antigravity: { nome: 'Antigravity', cor: '#f08aa8' }
+  }
   const nomeIA = (nome) => IAS[nome]?.nome ?? nome
 
   // ---------- utilidades ----------
@@ -350,7 +356,8 @@
     })
     const totais = valores.map((v) => v.reduce((a, b) => a + b, 0))
     const max = Math.max(...totais, 0)
-    const coresPilha = pilha ? r.pilhas.projetos.map((nome) => corDoProjeto(nome)) : [m.cor]
+    const corMetrica = metrica === 'tokens' && estado.ferramenta && IAS[estado.ferramenta] ? IAS[estado.ferramenta].cor : m.cor
+    const coresPilha = pilha ? r.pilhas.projetos.map((nome) => corDoProjeto(nome)) : [corMetrica]
 
     const W = 330
     const H = 128
@@ -438,7 +445,7 @@
             el(
               'div',
               {},
-              el('i', { style: `background:${C.acc};opacity:${0.35 + 0.65 * (m.tokens / max)}` }),
+              el('i', { style: `background:${IAS[m.ferramenta]?.cor ?? C.acc};opacity:${0.35 + 0.65 * (m.tokens / max)}` }),
               el('b', {}, el('span', { class: 'selo' }, nomeIA(m.ferramenta)), m.nome),
               el('em', { class: 'num' }, m.custo === null ? '—' : fmtCusto(m.custo)),
               el('span', { class: 'num' }, t('nTokens', fmtTokens(m.tokens)))

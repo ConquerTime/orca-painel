@@ -1,11 +1,19 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import {
+  coletarAntigravity,
+  descobrirRaizesAntigravity,
+  lerMetaBancoAntigravity,
+  lerMetaJsonAntigravity,
+  lerTranscricaoAntigravity
+} from '../src/coleta/antigravity.ts'
 import { lerGemini } from '../src/coleta/gemini.ts'
 import { lerMetaCursor, lerTranscricaoCursor } from '../src/coleta/cursor.ts'
 import { atualizarDocumento, reunirColetas, type Cache, type EstadoArquivo, type RegistroUso, type Sessao } from '../src/coleta/leitor.ts'
+import { custoEstimado } from '../src/coleta/precos.ts'
 import { calcularPeriodo, montarRelatorio } from '../src/relatorio.ts'
 
 const arquivo = (): EstadoArquivo<Record<string, never>> => ({ tamanho: 0, mtime: 0, offset: 0, estado: {}, usos: [], sessoes: {} })
@@ -124,4 +132,174 @@ test('filtro preserva ferramentas disponíveis e não atribui tokens de outra IA
   assert.equal(r.ferramentas[0].custo, null)
   assert.deepEqual(r.ferramentasDisponiveis, ['claude', 'codex', 'cursor', 'gemini'])
   assert.equal(r.totais.usosComPreco, 0)
+})
+
+test('Antigravity separa entrada não-cacheada de leitura de cache, herda modelo em CHECKPOINT e deduplica step_index', () => {
+  const a = arquivo()
+  const t1 = '2026-11-14T12:00:00.000Z'
+  const t2 = '2026-11-14T12:01:00.000Z'
+  const t3 = '2026-11-14T12:02:00.000Z'
+  const conteudo =
+    jsonl(
+      { step_index: 0, type: 'USER_INPUT', source: 'USER_EXPLICIT', created_at: t1, content: '<meta>\nCorrigir parser de uso' },
+      { step_index: 1, type: 'PLANNER_RESPONSE', source: 'MODEL', created_at: t1, model: 'gemini-4-neon-high', input_tokens: 69000, output_tokens: 500, cache_read_tokens: 0 },
+      // Atualização do mesmo step_index: deve substituir a leitura anterior sem somar duas vezes.
+      { step_index: 1, type: 'PLANNER_RESPONSE', source: 'MODEL', created_at: t2, model: 'gemini-4-neon-high', input_tokens: 2500, output_tokens: 1200, cache_read_tokens: 66500 },
+      { step_index: 2, type: 'CHECKPOINT', source: 'SYSTEM', created_at: t3, input_tokens: 3000, output_tokens: 800, cache_read_tokens: 70000 }
+    ) +
+    'linha-corrompida\n' +
+    '{"step_index":3,"type":"PLANNER_RESPONSE"'
+  lerTranscricaoAntigravity(conteudo, 'conv-1', { titulo: '', p: 'orca-painel' }, a)
+  assert.equal(a.usos.length, 2)
+  assert.deepEqual(a.usos[0].u, [2500, 1200, 0, 0, 66500])
+  assert.equal(a.usos[0].m, 'gemini-4-neon-high')
+  assert.deepEqual(a.usos[1].u, [3000, 800, 0, 0, 70000])
+  assert.equal(a.usos[1].m, 'gemini-4-neon-high')
+  assert.equal(a.sessoes['conv-1'].titulo, 'Corrigir parser de uso')
+  assert.equal(a.sessoes['conv-1'].p, 'orca-painel')
+  assert.equal(a.sessoes['conv-1'].tokensDisponiveis, true)
+})
+
+test('Antigravity ignora arquivos vazios/corrompidos e lê metadados JSON e SQLite com fallback seguro', () => {
+  const vazio = arquivo()
+  lerTranscricaoAntigravity('{corrompido\n', 'conv-vazio', undefined, vazio)
+  assert.equal(Object.keys(vazio.sessoes).length, 0)
+  assert.equal(vazio.usos.length, 0)
+
+  const semTokens = arquivo()
+  lerTranscricaoAntigravity(jsonl({ step_index: 0, type: 'USER_INPUT', created_at: t, content: 'Apenas pergunta' }), 'conv-sem-tok', { titulo: 'Título salvo', p: 'demo' }, semTokens)
+  assert.equal(semTokens.sessoes['conv-sem-tok'].titulo, 'Título salvo')
+  assert.equal(semTokens.sessoes['conv-sem-tok'].tokensDisponiveis, false)
+  assert.equal(semTokens.usos.length, 0)
+
+  const metaJson = lerMetaJsonAntigravity(
+    JSON.stringify({
+      conversations: {
+        c1: { summary: { Title: 'Sessão JSON', WorkspaceURIs: ['file:///projetos/meu%20app'] } }
+      }
+    })
+  )
+  assert.equal(metaJson.get('c1')?.titulo, 'Sessão JSON')
+  assert.equal(metaJson.get('c1')?.p, 'meu app')
+  assert.equal(lerMetaJsonAntigravity('{invalido').size, 0)
+
+  const pasta = mkdtempSync(join(tmpdir(), 'orca-agy-meta-'))
+  try {
+    const dbCorrompido = join(pasta, 'corrupt.db')
+    writeFileSync(dbCorrompido, 'nao-e-sqlite')
+    assert.equal(lerMetaBancoAntigravity(dbCorrompido).size, 0)
+    assert.equal(lerMetaBancoAntigravity(join(pasta, 'inexistente.db')).size, 0)
+
+    const sqlite = (process as unknown as { getBuiltinModule?: (id: string) => any }).getBuiltinModule?.('node:sqlite')
+    const { DatabaseSync } = sqlite
+    const dbValido = join(pasta, 'conversation_summaries.db')
+    const db = new DatabaseSync(dbValido)
+    db.exec('CREATE TABLE conversation_summaries (conversation_id text PRIMARY KEY, title text, workspace_uris text)')
+    db.prepare('INSERT INTO conversation_summaries VALUES (?, ?, ?)').run('c2', 'Sessão SQLite', JSON.stringify(['file:///dev/meu-repo']))
+    db.close()
+
+    const metaDb = lerMetaBancoAntigravity(dbValido)
+    assert.equal(metaDb.get('c2')?.titulo, 'Sessão SQLite')
+    assert.equal(metaDb.get('c2')?.p, 'meu-repo')
+  } finally {
+    rmSync(pasta, { recursive: true, force: true })
+  }
+})
+
+test('coletarAntigravity descobre CLI + agy-sessions e deduplica conversas sobrepostas sem duplicar tokens', () => {
+  const pasta = mkdtempSync(join(tmpdir(), 'orca-agy-collect-'))
+  try {
+    const cliRoot = join(pasta, 'antigravity-cli')
+    const orcaContainer = join(pasta, 'agy-sessions')
+    const orcaSess = join(orcaContainer, 'hash1234')
+
+    const criarTranscript = (raiz: string, cid: string, linhas: unknown[], mtimeSec: number) => {
+      const dir = join(raiz, 'brain', cid, '.system_generated', 'logs')
+      mkdirSync(dir, { recursive: true })
+      const arquivoTranscricao = join(dir, 'transcript.jsonl')
+      writeFileSync(arquivoTranscricao, jsonl(...linhas))
+      utimesSync(arquivoTranscricao, mtimeSec, mtimeSec)
+      return arquivoTranscricao
+    }
+
+    mkdirSync(join(cliRoot, 'cache'), { recursive: true })
+    writeFileSync(
+      join(cliRoot, 'cache', 'conversation_metadata.json'),
+      JSON.stringify({
+        conversations: {
+          'shared-conv': { summary: { Title: 'Compartilhada', WorkspaceURIs: ['file:///dev/proj-a'] } },
+          'cli-only': { summary: { Title: 'CLI Apenas', WorkspaceURIs: ['file:///dev/proj-b'] } }
+        }
+      })
+    )
+
+    const sqlite = (process as unknown as { getBuiltinModule?: (id: string) => any }).getBuiltinModule?.('node:sqlite')
+    const { DatabaseSync } = sqlite
+    mkdirSync(orcaSess, { recursive: true })
+    const db = new DatabaseSync(join(orcaSess, 'conversation_summaries.db'))
+    db.exec('CREATE TABLE conversation_summaries (conversation_id text PRIMARY KEY, title text, workspace_uris text)')
+    db.prepare('INSERT INTO conversation_summaries VALUES (?, ?, ?)').run('shared-conv', 'Compartilhada Orca', JSON.stringify(['file:///dev/proj-a']))
+    db.prepare('INSERT INTO conversation_summaries VALUES (?, ?, ?)').run('orca-only', 'Orca Apenas', JSON.stringify(['file:///dev/proj-c']))
+    db.close()
+
+    criarTranscript(
+      cliRoot,
+      'shared-conv',
+      [{ step_index: 1, type: 'PLANNER_RESPONSE', created_at: t, model: 'gemini-2.5-pro', input_tokens: 1000, output_tokens: 200, cache_read_tokens: 500 }],
+      1_700_000_000
+    )
+    criarTranscript(
+      cliRoot,
+      'cli-only',
+      [{ step_index: 1, type: 'PLANNER_RESPONSE', created_at: t, model: 'gemini-4-neon-high', input_tokens: 400, output_tokens: 100, cache_read_tokens: 600 }],
+      1_700_000_000
+    )
+    // Cópia mais recente da mesma conversa em orca/agy-sessions deve prevalecer sem somar duas vezes.
+    criarTranscript(
+      orcaSess,
+      'shared-conv',
+      [{ step_index: 1, type: 'PLANNER_RESPONSE', created_at: t, model: 'gemini-2.5-pro', input_tokens: 1500, output_tokens: 300, cache_read_tokens: 500 }],
+      1_700_000_100
+    )
+    criarTranscript(
+      orcaSess,
+      'orca-only',
+      [{ step_index: 1, type: 'PLANNER_RESPONSE', created_at: t, model: 'claude-sonnet-4-6', input_tokens: 2000, output_tokens: 500, cache_read_tokens: 1000 }],
+      1_700_000_100
+    )
+
+    const raizes = descobrirRaizesAntigravity([cliRoot, cliRoot, orcaContainer, join(pasta, 'nao-existe')])
+    assert.equal(raizes.length, 2)
+
+    const coletado = coletarAntigravity([cliRoot, orcaContainer, join(pasta, 'nao-existe')], { usarCache: false })
+    const { usos, sessoes } = reunirColetas([coletado])
+    assert.equal(sessoes.length, 3)
+    assert.equal(usos.length, 3)
+    const shared = usos.find((u) => u.s === 'shared-conv')!
+    assert.deepEqual(shared.u, [1500, 300, 0, 0, 500])
+
+    const periodo = calcularPeriodo('dia', 0, new Date(t))
+    const anterior = calcularPeriodo('dia', -1, new Date(t))
+    const rel = montarRelatorio({
+      periodo,
+      usos,
+      sessoes,
+      commits: [],
+      pomodoros: [],
+      tarefas: [],
+      ferramenta: 'antigravity',
+      anterior: { usos: [], sessoes: [], periodo: anterior }
+    })
+    assert.deepEqual(rel.ferramentasDisponiveis, ['antigravity'])
+    assert.equal(rel.totais.sessoes, 3)
+    assert.equal(rel.totais.tokens, 2300 + 1100 + 3500)
+    // gemini-2.5-pro e claude-sonnet-4-6 têm preço conhecido; gemini-4-neon-high cai em tokensSemPreco.
+    assert.equal(rel.totais.usosComPreco, 2)
+    assert.equal(rel.totais.tokensSemPreco, 1100)
+    assert.ok(rel.totais.custo > 0)
+    assert.equal(custoEstimado('gemini-4-neon-high', { entrada: 400, saida: 100, escritaCache5m: 0, escritaCache1h: 0, leituraCache: 600 }), null)
+    assert.ok((custoEstimado('gemini-2.5-pro', { entrada: 1_000_000, saida: 0, escritaCache5m: 0, escritaCache1h: 0, leituraCache: 0 }) ?? 0) === 1.25)
+  } finally {
+    rmSync(pasta, { recursive: true, force: true })
+  }
 })
