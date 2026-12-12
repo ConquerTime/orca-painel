@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { atualizarDocumento, carregarCache, horario, listarArquivos, numero, registrarAtividade, salvarCache, type Cache, type EstadoArquivo, type Sessao } from './leitor.ts'
+import { atualizarDocumento, carregarCache, extrairTituloPrompt, horario, listarArquivos, numero, registrarAtividade, salvarCache, type Cache, type EstadoArquivo, type Sessao } from './leitor.ts'
 import { nomeDoProjeto } from './projeto.ts'
 
 const ARQUIVO_CACHE = 'gemini-v1.json'
@@ -48,7 +48,7 @@ export function lerGemini(conteudo: string, caminho: string, projeto: string, ar
     const t = horario(m.timestamp)
     if (!t || !['user', 'gemini'].includes(m.type)) continue
     registrarAtividade(s, t)
-    if (m.type === 'user' && !s.titulo) s.titulo = texto(m.content).trim().slice(0, 120)
+    if (m.type === 'user' && !s.titulo) s.titulo = extrairTituloPrompt(m.content) || texto(m.content).trim().slice(0, 120)
     if (m.type !== 'gemini' || !m.tokens || typeof m.tokens.input !== 'number' || typeof m.tokens.output !== 'number') continue
     const u = m.tokens
     const entrada = numero(u.input)
@@ -73,8 +73,11 @@ function projetosGemini(pasta: string, pastasProjetos: string[]): Map<string, st
   return nomes
 }
 
-export function coletarGemini(pastas: string[], pastasProjetos: string[] = []): Cache<Record<string, never>> {
-  if (!cache) cache = carregarCache(ARQUIVO_CACHE, 1)
+export function coletarGemini(pastas: string[], pastasProjetos: string[] = [], opcoes?: { usarCache?: boolean }): Cache<Record<string, never>> {
+  const persistir = opcoes?.usarCache !== false
+  const alvo: Cache<Record<string, never>> = persistir
+    ? (cache ?? (cache = carregarCache(ARQUIVO_CACHE, 1)))
+    : { versao: 1, arquivos: {} }
   let mudou = false
   for (const pasta of pastas) {
     const nomes = projetosGemini(pasta, pastasProjetos)
@@ -83,9 +86,9 @@ export function coletarGemini(pastas: string[], pastasProjetos: string[] = []): 
       const relativo = caminho.slice(join(pasta, 'tmp').length + 1).split(/[\\/]/)
       let projeto = nomes.get(relativo[0]) ?? '(sem pasta)'
       try { projeto = nomeDoProjeto(readFileSync(join(pasta, 'tmp', relativo[0], '.project_root'), 'utf8').trim()) } catch { /* sem marcador */ }
-      mudou = atualizarDocumento(cache, caminho, (texto, arq) => lerGemini(texto, caminho, projeto, arq), projeto) || mudou
+      mudou = atualizarDocumento(alvo, caminho, (texto, arq) => lerGemini(texto, caminho, projeto, arq), projeto) || mudou
     }
   }
-  if (mudou) salvarCache(ARQUIVO_CACHE, cache)
-  return cache
+  if (mudou && persistir) salvarCache(ARQUIVO_CACHE, alvo)
+  return alvo
 }

@@ -162,12 +162,13 @@
 
   function item(c) {
     const podeAbrir = est.dados?.podeAbrir
+    const titulo = c.titulo || (c.estado === 'aberto' ? c.ws.nome : t('chSemTitulo'))
     const sub = [t(ROTULO[c.estado]), c.ws.tipo === 'worktree' && c.ws.branch ? c.ws.branch : c.ws.tipo === 'worktree' ? c.ws.nome : null].filter(Boolean).join(' · ')
     return el(
       'button',
-      { class: 'ch-item', disabled: !podeAbrir, title: podeAbrir ? `${t('chAbrir')}: ${c.ws.nome}` : c.ws.nome, onclick: () => abrir(c) },
+      { class: 'ch-item', disabled: !podeAbrir, title: podeAbrir ? `${t('chAbrir')}: ${titulo}` : titulo, onclick: () => abrir(c) },
       el('span', { class: `ch-st ${c.estado}` }),
-      el('div', { style: 'min-width:0' }, el('div', { class: 'ch-tt' }, c.titulo || (c.estado === 'aberto' ? c.ws.nome : t('chSemTitulo'))), el('div', { class: 'ch-sub' }, sub)),
+      el('div', { style: 'min-width:0' }, el('div', { class: 'ch-tt', title: titulo }, titulo), el('div', { class: 'ch-sub' }, sub)),
       el('span', { class: 'ch-tempo num' }, fmtHa(c.desde))
     )
   }

@@ -209,3 +209,66 @@ export function registrarAtividade(sessao: Sessao, t: number): void {
   // guarda no máximo um ponto a cada 30 s: basta para medir tempo ativo
   if (ultimo === undefined || t - ultimo >= 30_000 || t < ultimo) sessao.ts.push(t)
 }
+
+const BLOCOS_META_PROMPT =
+  /<(manually_attached_skills|timestamp|system-reminder|environment_context|local-command-caveat|local-command-stdout|ide_opened_file|ide_selection|command-message|task-notification|teammate-message)(?:\s[^>]*)?>[\s\S]*?<\/\1>/gi
+const TAG_PURA = /^<\/?[a-zA-Z_][\w:-]*(?:\s[^>]*)?\/?>$/
+
+function textoDeConteudo(conteudo: unknown): string {
+  if (typeof conteudo === 'string') return conteudo
+  if (Array.isArray(conteudo)) {
+    const partes: string[] = []
+    for (const bloco of conteudo) {
+      if (typeof bloco === 'string') {
+        partes.push(bloco)
+      } else if (bloco && typeof bloco === 'object') {
+        const tipo = (bloco as { type?: unknown }).type
+        const txt = (bloco as { text?: unknown }).text
+        if (typeof txt === 'string' && (!tipo || tipo === 'text' || tipo === 'input_text')) {
+          partes.push(txt)
+        }
+      }
+    }
+    return partes.join('\n')
+  }
+  return ''
+}
+
+function primeiraLinhaTitulo(texto: string, permitirInicioTag = false): string {
+  for (const linha of texto.split(/\r?\n/)) {
+    const limpa = linha.replace(/\s+/g, ' ').trim()
+    if (!limpa || TAG_PURA.test(limpa)) continue
+    if (!permitirInicioTag && limpa.startsWith('<')) continue
+    return limpa.slice(0, 120)
+  }
+  return ''
+}
+
+/**
+ * Extrai um título limpo (uma linha, até 120 caracteres) a partir do conteúdo de um prompt de
+ * usuário, ignorando blocos XML de contexto/metadados injetados pelos agentes.
+ */
+export function extrairTituloPrompt(conteudo: unknown): string {
+  const bruto = textoDeConteudo(conteudo)
+  if (!bruto.trim()) return ''
+
+  const explicito =
+    bruto.match(/<user_query>([\s\S]*?)<\/user_query>/i) ??
+    bruto.match(/<USER_REQUEST>([\s\S]*?)<\/USER_REQUEST>/i)
+  if (explicito) {
+    const dentro = primeiraLinhaTitulo(explicito[1], true)
+    if (dentro) return dentro
+  }
+
+  const semMeta = bruto.replace(BLOCOS_META_PROMPT, '\n')
+  const principal = primeiraLinhaTitulo(semMeta, false)
+  if (principal) return principal
+
+  const comando = bruto.match(/<command-name>([\s\S]*?)<\/command-name>/i)?.[1]?.replace(/\s+/g, ' ').trim()
+  if (comando) {
+    const args = bruto.match(/<command-args>([\s\S]*?)<\/command-args>/i)?.[1]?.replace(/\s+/g, ' ').trim()
+    return (args ? `${comando} ${args}` : comando).slice(0, 120)
+  }
+
+  return ''
+}
