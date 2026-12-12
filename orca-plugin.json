@@ -4,7 +4,7 @@
   "id": "painel-trabalho",
   "name": "Painel de Trabalho",
   "version": "0.8.1",
-  "description": "Track Claude Code, Codex, Gemini CLI and Cursor CLI by day, week and month. Agent filters, activity, reported tokens, partial cost estimates, commits, pomodoro and tasks, plus open chats and a light system view. Everything stays on your machine. English, Português, Español, 中文.",
+  "description": "Track Claude Code, Codex, Gemini CLI, Cursor CLI and Antigravity by day, week and month. Agent filters, activity, reported tokens, partial cost estimates, commits, pomodoro and tasks, plus open chats and a light system view. Everything stays on your machine. English, Português, Español, 中文.",
   "license": "MIT",
   "author": {
     "name": "Diego Honorio Santos"
@@ -190,6 +190,26 @@
         "title": "Cursor CLI data folders (comma-separated)",
         "type": "string",
         "default": "~/.cursor"
+      },
+      {
+        "key": "pastasAntigravity",
+        "title": "Antigravity data folders (comma-separated)",
+        "type": "string",
+        "default": "~/.gemini/antigravity-cli, ~/Library/Application Support/orca/agy-sessions"
+      },
+      {
+        "key": "antigravityCota",
+        "title": "Antigravity quota: check 5h/weekly remaining quota via agy usage --json (uses network)",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "antigravityCotaTtlMin",
+        "title": "Antigravity quota: cache TTL in minutes before background refresh",
+        "type": "integer",
+        "default": 15,
+        "minimum": 1,
+        "maximum": 1440
       },
       {
         "key": "pastasRepos",

@@ -5,7 +5,7 @@ import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 
 /** Um evento de uso de tokens. u = [entrada, saída, escritaCache5m, escritaCache1h, leituraCache]. */
-export type Ferramenta = 'claude' | 'codex' | 'gemini' | 'cursor'
+export type Ferramenta = 'claude' | 'codex' | 'gemini' | 'cursor' | 'antigravity'
 
 export type RegistroUso = {
   k: string // chave para não contar duas vezes

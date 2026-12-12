@@ -1,5 +1,8 @@
 // Contrato entre o painel (panel/painel.js) e o worker (src/worker.ts).
+import type { CotaBucketAntigravity, ErroCotaAntigravity, EstadoCotaAntigravity } from './coleta/antigravityQuota.ts'
 import type { Ferramenta } from './coleta/leitor.ts'
+
+export type { CotaBucketAntigravity, ErroCotaAntigravity, EstadoCotaAntigravity }
 
 export type TipoPeriodo = 'dia' | 'semana' | 'mes'
 
@@ -131,6 +134,8 @@ export type Chats = {
 declare module 'orca' {
   interface PluginRequests {
     'relatorio.obter': { input: { tipo: TipoPeriodo; deslocamento: number; ferramenta?: Ferramenta | null }; output: Relatorio }
+    'cotaAntigravity.obter': { output: EstadoCotaAntigravity }
+    'cotaAntigravity.atualizar': { output: EstadoCotaAntigravity }
     'pomodoro.obter': { output: EstadoPomodoro }
     'pomodoro.acao': {
       input: { acao: 'iniciar' | 'pausar' | 'continuar' | 'parar' | 'pular'; rotulo?: string }
@@ -152,5 +157,6 @@ declare module 'orca' {
     'tarefas.mudou': Tarefa[]
     'idioma.mudou': { idioma: string }
     'chats.mudou': null
+    'cotaAntigravity.mudou': EstadoCotaAntigravity
   }
 }

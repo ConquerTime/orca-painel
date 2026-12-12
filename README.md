@@ -7,7 +7,7 @@ A sidebar panel for [Orca](https://onorca.dev) that shows **what you worked on**
 - **Active time** of your coding agents, without double counting agents that run in parallel, compared with the previous period
 - **Where the time went**, project by project (worktrees count toward their main repository)
 - **Tokens and estimated cost** for Claude Code and Codex, per project and per model
-- **Usage by agent** for Claude Code, Codex, **Gemini CLI and Cursor CLI**: filter activity, sessions, models and project usage by tool
+- **Usage by agent** for Claude Code, Codex, Gemini CLI, Cursor CLI and **Antigravity (`agy`)**: filter activity, sessions, models and project usage by tool
 - **Reported tokens**, split into input, output and cache; missing counters and partial cost estimates are labeled explicitly
 - **Sessions**: title, project, branch, time and cost of each one
 - **Your commits** across every repository in the folders you choose
@@ -56,6 +56,7 @@ Available in **English, Português (Brasil), Español and 中文（简体）**. 
 | Codex | Yes | Reported usage, including cache | Unavailable |
 | Gemini CLI | Yes | Input, output, cache, thoughts and tool usage when reported | Unavailable |
 | Cursor CLI | Explicit timestamps from chat metadata / JSONL | Only when the transcript explicitly includes token usage | Unavailable |
+| Antigravity (`agy`) | Yes | Reported input, output and cache read tokens per step | Known Anthropic and public Gemini API models; internal/preview models fall back to unavailable |
 
 **Cursor CLI is not the Cursor IDE integration.** The reader uses `chats/*/*/meta.json` and JSONL agent transcripts. It never opens Cursor's chat database or account credentials. Typical Cursor histories do not include tokens: the panel shows “Tokens unavailable”, rather than a zero-consumption claim. Metadata dates provide sparse activity estimates; they cannot reconstruct the duration of every turn. Plain-text transcripts without timestamps are not used to invent activity.
 
@@ -72,6 +73,8 @@ Everything stays on your machine. The plugin has **no network access, no analyti
 | Archived Codex sessions | `~/.codex/archived_sessions/**/*.jsonl` (read-only) |
 | Gemini CLI sessions and project names | `~/.gemini/tmp/*/chats/**/*.json` and `.jsonl`, `~/.gemini/projects.json`, and project `.project_root` markers (read-only) |
 | Cursor CLI session metadata and transcripts | `~/.cursor/chats/*/*/meta.json` and `~/.cursor/projects/*/agent-transcripts/**/*.jsonl` (read-only; no databases or credentials) |
+| Antigravity (`agy`) transcripts and session metadata | `~/.gemini/antigravity-cli` and `~/Library/Application Support/orca/agy-sessions/*` (`brain/*/.system_generated/logs/transcript.jsonl`, `conversation_summaries.db`, `cache/conversation_metadata.json`; read-only, no credentials or OAuth tokens) |
+| Antigravity (`agy`) 5h / weekly quota (optional) | Runs `agy usage --json` asynchronously in the background when enabled (`antigravityCota`, default on; cached in plugin storage for `antigravityCotaTtlMin` minutes, default 15). Disable `antigravityCota` in settings for 100% offline mode |
 | Chats tab | Orca's workspace list and agent status events; on Linux, the folder each running agent process works in (`/proc/<pid>/cwd`) to drop chats that were closed. When an agent starts waiting for you, the last lines of its terminal, to show the end of its reply (kept only in the plugin's own storage) |
 | Your commits | `git log` in the repositories under the folders you configure (default `~/dev`), read-only |
 | System tab (only while visible) | CPU, GPU, memory, disk, network and battery counters; the name, CPU and memory of running programs; the listening ports of your own programs. Linux: `/proc`, `/sys` and `nvidia-smi`; macOS: `ps`, `lsof`, `netstat`, `pmset`, `ioreg`. A sleeping dedicated GPU is never queried, so it isn't woken up. Nothing is kept |
@@ -97,7 +100,7 @@ Orca asks you to approve it, because it runs its own code (to read the files abo
 
 ## Settings
 
-**Settings → Plugins → Painel de Trabalho**: language, pomodoro length, the Claude Code, Codex, Gemini CLI, Cursor CLI and repository folders, and your commit e-mail addresses (empty means `git config user.email`). Custom data roots and multiple accounts can be configured with comma-separated paths. Defaults: `~/.claude`, `~/.codex`, `~/.gemini`, `~/.cursor`.
+**Settings → Plugins → Painel de Trabalho**: language, pomodoro length, the Claude Code, Codex, Gemini CLI, Cursor CLI, Antigravity and repository folders, and your commit e-mail addresses (empty means `git config user.email`). Custom data roots and multiple accounts can be configured with comma-separated paths. Defaults: `~/.claude`, `~/.codex`, `~/.gemini`, `~/.cursor`, `~/.gemini/antigravity-cli, ~/Library/Application Support/orca/agy-sessions`.
 
 Update a Git installation with `orca plugin update diegohonorio.painel-trabalho`. A catalog installation receives the release when the community catalog publishes it. To choose this release directly from the author's repository:
 
