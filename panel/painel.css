@@ -101,6 +101,26 @@ section[hidden] { display: none; }
 .ia-card footer { border-top: 1px solid var(--line); padding-top: 7px; font-size: 11px; color: var(--mut); }
 .aviso-uso { margin: 0; color: var(--warn); background: #e0a4580d; border-radius: 7px; padding: 9px 10px; font-size: 11px; }
 .aviso-uso[hidden] { display: none; }
+.cota-agy[hidden] { display: none; }
+.cota-titulo { display: inline-flex; align-items: center; gap: 6px; }
+.cota-titulo i { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.cota-acoes { display: flex; align-items: center; gap: 4px; }
+#atualizarCotaAgy.girando { animation: cota-gira 0.9s linear infinite; }
+@keyframes cota-gira { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { #atualizarCotaAgy.girando { animation: none; } }
+.cota-grupos { display: grid; gap: 8px; }
+.cota-grupo { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px; display: grid; gap: 8px; min-width: 0; }
+.cota-grupo-nome { font-size: 12px; font-weight: 500; color: var(--fg); }
+.cota-item { display: grid; gap: 4px; }
+.cota-linha { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 11px; }
+.cota-rotulo { color: var(--mut); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cota-pct { color: var(--fg); font-weight: 500; white-space: nowrap; }
+.cota-pct em { font-style: normal; color: var(--dim); font-weight: 400; margin-left: 5px; }
+.cota-barra { height: 6px; border-radius: 999px; background: #2b3040; overflow: hidden; }
+.cota-barra i { display: block; height: 100%; border-radius: 999px; }
+.cota-reset { font-size: 10.5px; color: var(--dim); }
+.cota-aviso { margin: 6px 0 0; color: var(--warn); background: #e0a4580d; border-radius: 7px; padding: 7px 9px; font-size: 11px; }
+.cota-aviso[hidden] { display: none; }
 .ia-projeto { padding: 8px 0; border-bottom: 1px solid var(--line); }
 .ia-projeto > b { font-size: 12px; font-weight: 500; overflow-wrap: anywhere; }
 .ia-projeto > div { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; }

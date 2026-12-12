@@ -196,7 +196,19 @@
     precoIndisponivel: 'Preço indisponível', tokensIndisponiveis: 'Tokens indisponíveis', tokensParciais: 'tokens · dados parciais', estimativaParcial: 'estimativa parcial',
     custoParcialNota: 'Custo parcial: somente modelos com preço conhecido estão incluídos.',
     semPrecoNota: 'O consumo foi registrado, mas não há estimativa de preço para os modelos selecionados.',
-    semTokensNota: (n) => `${n} sessão(ões) sem contadores de tokens no histórico. O total inclui somente os dados informados; atividade e sessões continuam disponíveis.`
+    semTokensNota: (n) => `${n} sessão(ões) sem contadores de tokens no histórico. O total inclui somente os dados informados; atividade e sessões continuam disponíveis.`,
+    cotaAntigravity: 'Cota do Antigravity', cotaAtualizar: 'Atualizar cota do Antigravity', cotaAtualizando: 'Consultando cota do Antigravity…',
+    cotaJanela5h: 'Janela de 5h', cotaJanelaSemanal: 'Limite semanal',
+    cotaRestante: (p) => `${p}% restante`, cotaUsado: (p) => `${p}% usado`,
+    cotaResetEm: (d) => `Reinicia em ${d}`, cotaResetado: 'Já reiniciado',
+    cotaDuracao: (d, h, m) => (d > 0 ? (h > 0 ? `${d}d ${h}h` : `${d}d`) : h > 0 ? (m > 0 ? `${h}h ${m}m` : `${h}h`) : `${Math.max(1, m)}m`),
+    cotaCacheAgora: 'em cache · agora', cotaCacheHa: (d) => `em cache · há ${d}`,
+    cotaSemDados: 'Nenhuma cota retornada pelo agy.',
+    cotaErroNaoEncontrado: 'CLI do Antigravity (agy) não encontrado.',
+    cotaErroTimeout: 'Tempo esgotado ao consultar a cota do Antigravity.',
+    cotaErroInvalido: 'Resposta inesperada de agy usage --json.',
+    cotaErroFalha: 'Não foi possível atualizar a cota do Antigravity.',
+    cotaMostrandoCache: 'Mostrando último valor em cache.'
   })
   Object.assign(en, {
     todasIAs: 'All', filtrarIA: 'Filter usage by agent', usoPorIA: 'Usage by agent', noPeriodo: 'in this period',
@@ -205,7 +217,19 @@
     precoIndisponivel: 'Price unavailable', tokensIndisponiveis: 'Tokens unavailable', tokensParciais: 'tokens · partial data', estimativaParcial: 'partial estimate',
     custoParcialNota: 'Partial cost: includes only models with known prices.',
     semPrecoNota: 'Usage was recorded, but no price estimate is available for the selected models.',
-    semTokensNota: (n) => `${n} session(s) without token counters in their history. Totals include only reported usage; activity and sessions remain available.`
+    semTokensNota: (n) => `${n} session(s) without token counters in their history. Totals include only reported usage; activity and sessions remain available.`,
+    cotaAntigravity: 'Antigravity Quota', cotaAtualizar: 'Refresh Antigravity quota', cotaAtualizando: 'Checking Antigravity quota…',
+    cotaJanela5h: '5-hour limit', cotaJanelaSemanal: 'Weekly limit',
+    cotaRestante: (p) => `${p}% left`, cotaUsado: (p) => `${p}% used`,
+    cotaResetEm: (d) => `Resets in ${d}`, cotaResetado: 'Reset',
+    cotaDuracao: (d, h, m) => (d > 0 ? (h > 0 ? `${d}d ${h}h` : `${d}d`) : h > 0 ? (m > 0 ? `${h}h ${m}m` : `${h}h`) : `${Math.max(1, m)}m`),
+    cotaCacheAgora: 'cached just now', cotaCacheHa: (d) => `cached ${d} ago`,
+    cotaSemDados: 'No quota buckets returned by agy.',
+    cotaErroNaoEncontrado: 'Antigravity CLI (agy) not found.',
+    cotaErroTimeout: 'Timed out checking Antigravity quota.',
+    cotaErroInvalido: 'Unexpected output from agy usage --json.',
+    cotaErroFalha: 'Couldn’t refresh Antigravity quota.',
+    cotaMostrandoCache: 'Showing cached data.'
   })
   Object.assign(es, {
     todasIAs: 'Todas', filtrarIA: 'Filtrar uso por IA', usoPorIA: 'Uso por IA', noPeriodo: 'en el período',
@@ -214,7 +238,19 @@
     precoIndisponivel: 'Precio no disponible', tokensIndisponiveis: 'Tokens no disponibles', tokensParciais: 'tokens · datos parciales', estimativaParcial: 'estimación parcial',
     custoParcialNota: 'Costo parcial: solo incluye modelos con precio conocido.',
     semPrecoNota: 'Se registró el consumo, pero no hay una estimación de precio para los modelos seleccionados.',
-    semTokensNota: (n) => `${n} sesión(es) sin contadores de tokens en su historial. El total solo incluye el uso informado; la actividad y las sesiones siguen disponibles.`
+    semTokensNota: (n) => `${n} sesión(es) sin contadores de tokens en su historial. El total solo incluye el uso informado; la actividad y las sesiones siguen disponibles.`,
+    cotaAntigravity: 'Cuota de Antigravity', cotaAtualizar: 'Actualizar cuota de Antigravity', cotaAtualizando: 'Consultando cuota de Antigravity…',
+    cotaJanela5h: 'Límite de 5 h', cotaJanelaSemanal: 'Límite semanal',
+    cotaRestante: (p) => `${p}% restante`, cotaUsado: (p) => `${p}% usado`,
+    cotaResetEm: (d) => `Se reinicia en ${d}`, cotaResetado: 'Reiniciado',
+    cotaDuracao: (d, h, m) => (d > 0 ? (h > 0 ? `${d}d ${h}h` : `${d}d`) : h > 0 ? (m > 0 ? `${h}h ${m}m` : `${h}h`) : `${Math.max(1, m)}m`),
+    cotaCacheAgora: 'en caché · ahora', cotaCacheHa: (d) => `en caché · hace ${d}`,
+    cotaSemDados: 'agy no devolvió datos de cuota.',
+    cotaErroNaoEncontrado: 'No se encontró la CLI de Antigravity (agy).',
+    cotaErroTimeout: 'Se agotó el tiempo al consultar la cuota de Antigravity.',
+    cotaErroInvalido: 'Respuesta inesperada de agy usage --json.',
+    cotaErroFalha: 'No se pudo actualizar la cuota de Antigravity.',
+    cotaMostrandoCache: 'Mostrando los últimos datos en caché.'
   })
   Object.assign(zh, {
     todasIAs: '全部', filtrarIA: '按代理筛选用量', usoPorIA: '各代理用量', noPeriodo: '此时间段',
@@ -223,7 +259,19 @@
     precoIndisponivel: '暂无价格', tokensIndisponiveis: '暂无 token 数据', tokensParciais: 'token · 部分数据', estimativaParcial: '部分估算',
     custoParcialNota: '部分费用：仅包含价格已知的模型。',
     semPrecoNota: '用量已记录，但所选模型暂无价格估算。',
-    semTokensNota: (n) => `${n} 个会话的历史记录没有 token 计数。总量仅包含已报告的用量；仍可查看活动和会话。`
+    semTokensNota: (n) => `${n} 个会话的历史记录没有 token 计数。总量仅包含已报告的用量；仍可查看活动和会话。`,
+    cotaAntigravity: 'Antigravity 额度', cotaAtualizar: '刷新 Antigravity 额度', cotaAtualizando: '正在查询 Antigravity 额度…',
+    cotaJanela5h: '5 小时额度', cotaJanelaSemanal: '每周额度',
+    cotaRestante: (p) => `剩余 ${p}%`, cotaUsado: (p) => `已用 ${p}%`,
+    cotaResetEm: (d) => `${d}后重置`, cotaResetado: '已重置',
+    cotaDuracao: (d, h, m) => (d > 0 ? (h > 0 ? `${d}天${h}小时` : `${d}天`) : h > 0 ? (m > 0 ? `${h}小时${m}分钟` : `${h}小时`) : `${Math.max(1, m)}分钟`),
+    cotaCacheAgora: '缓存 · 刚刚', cotaCacheHa: (d) => `缓存 · ${d}前`,
+    cotaSemDados: 'agy 未返回额度数据。',
+    cotaErroNaoEncontrado: '未找到 Antigravity CLI (agy)。',
+    cotaErroTimeout: '查询 Antigravity 额度超时。',
+    cotaErroInvalido: 'agy usage --json 返回了无效数据。',
+    cotaErroFalha: '无法刷新 Antigravity 额度。',
+    cotaMostrandoCache: '当前显示缓存数据。'
   })
 
   /** Escolhe um dos idiomas suportados a partir de uma tag BCP-47 (pt, pt-PT, en-US, zh-Hans…). */

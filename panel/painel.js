@@ -13,7 +13,7 @@
   const OUTROS = 'outros'
   const SEM_PASTA = '(sem pasta)'
 
-  const estado = { tipo: 'dia', deslocamento: 0, aba: 'resumo', ferramenta: null, relatorio: null, pomodoro: null, tarefas: [], cores: new Map() }
+  const estado = { tipo: 'dia', deslocamento: 0, aba: 'resumo', ferramenta: null, relatorio: null, cotaAgy: null, pomodoro: null, tarefas: [], cores: new Map() }
   const IAS = {
     claude: { nome: 'Claude Code', cor: '#e0a47e' },
     codex: { nome: 'Codex', cor: '#67c7ac' },
@@ -268,6 +268,151 @@
     const d = r.totais.tokensDetalhe
     $('tokensDetalhe').replaceChildren(...[['entradaTokens', d.entrada], ['saidaTokens', d.saida], ['escritaCache', d.escritaCache], ['leituraCache', d.leituraCache]].map(([rotulo, valor]) =>
       el('div', {}, el('span', {}, t(rotulo)), el('strong', { class: 'num' }, r.totais.tokens === 0 && r.totais.sessoesSemTokens ? '—' : fmtTokens(valor)))))
+  }
+
+  function fmtDuracaoCota(ms) {
+    const totalMin = Math.max(0, Math.floor(ms / 60000))
+    const d = Math.floor(totalMin / 1440)
+    const h = Math.floor((totalMin % 1440) / 60)
+    const m = totalMin % 60
+    return t('cotaDuracao', d, h, m)
+  }
+
+  function erroCotaTexto(codigo) {
+    if (codigo === 'naoEncontrado') return t('cotaErroNaoEncontrado')
+    if (codigo === 'timeout') return t('cotaErroTimeout')
+    if (codigo === 'invalido') return t('cotaErroInvalido')
+    return t('cotaErroFalha')
+  }
+
+  function rotuloBucketCota(b) {
+    if (b.janela === '5h') return t('cotaJanela5h')
+    if (b.janela === 'weekly') return t('cotaJanelaSemanal')
+    return b.nome
+  }
+
+  function corCota(frac) {
+    if (frac >= 0.5) return C.ok
+    if (frac >= 0.2) return C.warn
+    return '#f07167'
+  }
+
+  function desenharCotaAgy() {
+    const bloco = $('blocoCotaAgy')
+    const c = estado.cotaAgy
+    if (!bloco) return
+    const visivel = Boolean(c && c.habilitada && (!estado.ferramenta || estado.ferramenta === 'antigravity'))
+    bloco.hidden = !visivel
+    if (!visivel) return
+
+    const bt = $('atualizarCotaAgy')
+    bt.disabled = Boolean(c.carregando)
+    bt.classList.toggle('girando', Boolean(c.carregando))
+
+    const agora = Date.now()
+    const idadeEl = $('cotaAgyIdade')
+    if (c.atualizadaEm) {
+      const idadeMs = Math.max(0, agora - c.atualizadaEm)
+      idadeEl.textContent = idadeMs < 60000 ? t('cotaCacheAgora') : t('cotaCacheHa', fmtDuracaoCota(idadeMs))
+    } else {
+      idadeEl.textContent = c.carregando ? t('atualizando') : ''
+    }
+
+    const lista = $('cotaAgyLista')
+    const aviso = $('cotaAgyAviso')
+    const buckets = Array.isArray(c.buckets) ? c.buckets : []
+
+    if (!buckets.length) {
+      if (c.carregando) {
+        lista.replaceChildren(el('div', { class: 'vazio' }, t('cotaAtualizando')))
+        aviso.hidden = true
+      } else if (c.erro) {
+        lista.replaceChildren()
+        aviso.textContent = erroCotaTexto(c.erro)
+        aviso.hidden = false
+      } else {
+        lista.replaceChildren(el('div', { class: 'vazio' }, t('cotaSemDados')))
+        aviso.hidden = true
+      }
+      return
+    }
+
+    const grupos = []
+    const mapaGrupos = new Map()
+    for (const b of buckets) {
+      let g = mapaGrupos.get(b.grupo)
+      if (!g) {
+        g = { nome: b.grupo, itens: [] }
+        mapaGrupos.set(b.grupo, g)
+        grupos.push(g)
+      }
+      g.itens.push(b)
+    }
+
+    lista.replaceChildren(
+      ...grupos.map((g) =>
+        el(
+          'article',
+          { class: 'cota-grupo' },
+          el('div', { class: 'cota-grupo-nome' }, g.nome),
+          ...g.itens.map((b) => {
+            const pctRestante = Math.round(Math.min(1, Math.max(0, b.restante)) * 100)
+            const pctUsado = 100 - pctRestante
+            const resetTexto =
+              b.resetEm !== null && b.resetEm !== undefined
+                ? b.resetEm <= agora
+                  ? t('cotaResetado')
+                  : t('cotaResetEm', fmtDuracaoCota(b.resetEm - agora))
+                : null
+            return el(
+              'div',
+              { class: 'cota-item' },
+              el(
+                'div',
+                { class: 'cota-linha' },
+                el('span', { class: 'cota-rotulo', title: b.nome }, rotuloBucketCota(b)),
+                el('span', { class: 'cota-pct num', title: `${t('cotaRestante', pctRestante)} · ${t('cotaUsado', pctUsado)}` }, t('cotaRestante', pctRestante), el('em', {}, t('cotaUsado', pctUsado)))
+              ),
+              el('div', { class: 'cota-barra', role: 'progressbar', 'aria-valuenow': pctRestante, 'aria-valuemin': 0, 'aria-valuemax': 100 }, el('i', { style: `width:${pctRestante}%;background:${corCota(b.restante)}` })),
+              resetTexto ? el('div', { class: 'cota-reset num' }, resetTexto) : null
+            )
+          })
+        )
+      )
+    )
+
+    if (c.erro) {
+      aviso.textContent = `${erroCotaTexto(c.erro)} ${t('cotaMostrandoCache')}`
+      aviso.hidden = false
+    } else {
+      aviso.hidden = true
+    }
+  }
+
+  async function carregarCotaAgy() {
+    try {
+      estado.cotaAgy = await pedir('cotaAntigravity.obter', undefined, 15000)
+      desenharCotaAgy()
+    } catch {
+      // ignora erro de leitura de cota para não afetar o restante do painel
+    }
+  }
+
+  async function atualizarCotaAgy() {
+    if (estado.cotaAgy?.carregando) return
+    if (estado.cotaAgy) {
+      estado.cotaAgy = { ...estado.cotaAgy, carregando: true }
+      desenharCotaAgy()
+    }
+    try {
+      estado.cotaAgy = await pedir('cotaAntigravity.atualizar', undefined, 30000)
+      desenharCotaAgy()
+    } catch {
+      if (estado.cotaAgy) {
+        estado.cotaAgy = { ...estado.cotaAgy, carregando: false, erro: 'falha' }
+        desenharCotaAgy()
+      }
+    }
   }
 
   function desenharRosca(r) {
@@ -536,6 +681,7 @@
     r.pilhas.projetos.forEach((nome, i) => estado.cores.set(nome, nome === OUTROS ? COR_OUTROS : CORES[i] ?? COR_OUTROS))
     desenharKpis(r)
     desenharIAs(r)
+    desenharCotaAgy()
     desenharRosca(r)
     desenharBarras(r)
     desenharUltimasSessoes(r)
@@ -578,6 +724,7 @@
     carregarRelatorio()
   })
   $('atualizar').addEventListener('click', () => carregarRelatorio())
+  $('atualizarCotaAgy').addEventListener('click', () => atualizarCotaAgy())
   $('metrica').addEventListener('change', () => estado.relatorio && desenharBarras(estado.relatorio))
 
   function abrirAba(aba) {
@@ -585,7 +732,11 @@
     document.querySelectorAll('.abas button').forEach((x) => x.classList.toggle('on', x.dataset.aba === aba))
     document.querySelectorAll('[data-painel]').forEach((sec) => (sec.hidden = sec.dataset.painel !== aba))
   }
-  document.querySelectorAll('.abas button').forEach((b) => b.addEventListener('click', () => abrirAba(b.dataset.aba)))
+  document.querySelectorAll('.abas button').forEach((b) => b.addEventListener('click', () => {
+    abrirAba(b.dataset.aba)
+    if (b.dataset.aba === 'resumo') carregarCotaAgy()
+  }))
+  document.querySelector('.menu button[data-visao="trabalho"]')?.addEventListener('click', () => carregarCotaAgy())
   $('verSessoes').addEventListener('click', () => abrirAba('sessoes'))
 
   // ---------- tarefas ----------
@@ -642,6 +793,7 @@
     desenharPomodoro()
     desenharTarefas()
     desenharRelatorio()
+    desenharCotaAgy()
     window.sistemaPainel?.redesenhar()
     window.chatsPainel?.redesenhar()
   }
@@ -660,6 +812,10 @@
       desenharTarefas()
     })
     orca.plugin.on('idioma.mudou', ({ idioma }) => aplicarIdioma(idioma))
+    orca.plugin.on('cotaAntigravity.mudou', (c) => {
+      estado.cotaAgy = c
+      desenharCotaAgy()
+    })
   }
 
   // idioma inicial: o do Orca; o worker confirma, porque a configuração do plugin pode fixar outro
@@ -684,13 +840,23 @@
     })
     .catch(() => undefined)
   carregarRelatorio()
+  carregarCotaAgy()
 
   // atualiza sozinho a cada 2 min enquanto o painel estiver visível
   const trabalhoVisivel = () => !document.hidden && !document.getElementById('visaoTrabalho').hidden
   setInterval(() => {
-    if (trabalhoVisivel()) carregarRelatorio(true)
+    if (trabalhoVisivel()) {
+      carregarRelatorio(true)
+      carregarCotaAgy()
+    }
   }, 120000)
+  setInterval(() => {
+    if (trabalhoVisivel() && estado.cotaAgy) desenharCotaAgy()
+  }, 60000)
   document.addEventListener('visibilitychange', () => {
-    if (trabalhoVisivel()) carregarRelatorio(true)
+    if (trabalhoVisivel()) {
+      carregarRelatorio(true)
+      carregarCotaAgy()
+    }
   })
 })()
