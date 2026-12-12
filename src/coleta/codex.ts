@@ -2,30 +2,33 @@
 // token_count traz o uso daquela chamada em info.last_token_usage; input_tokens já inclui o
 // que veio do cache (cached_input_tokens).
 import { join } from 'node:path'
-import { atualizarArquivo, carregarCache, listarJsonl, registrarAtividade, salvarCache, type Cache } from './leitor.ts'
+import { atualizarArquivo, carregarCache, extrairTituloPrompt, listarJsonl, registrarAtividade, salvarCache, type Cache } from './leitor.ts'
 import { nomeDoProjeto } from './projeto.ts'
 
 type Estado = { sessao: string; modelo: string; projeto: string }
 const ARQUIVO_CACHE = 'codex-v1.json'
+const VERSAO_CACHE = 2
 let cache: Cache<Estado> | null = null
 
 function textoUsuario(payload: any): string {
   const blocos = Array.isArray(payload?.content) ? payload.content : []
-  for (const b of blocos) {
-    if ((b?.type === 'input_text' || b?.type === 'text') && typeof b.text === 'string') return b.text
-  }
-  return typeof payload?.message === 'string' ? payload.message : ''
+  const deBlocos = extrairTituloPrompt(blocos)
+  if (deBlocos) return deBlocos
+  return typeof payload?.message === 'string' ? extrairTituloPrompt(payload.message) : ''
 }
 
-export function coletarCodex(pastas: string[]): Cache<Estado> {
-  if (!cache) cache = carregarCache<Estado>(ARQUIVO_CACHE, 1)
+export function coletarCodex(pastas: string[], opcoes?: { usarCache?: boolean }): Cache<Estado> {
+  const persistir = opcoes?.usarCache !== false
+  const alvo: Cache<Estado> = persistir
+    ? (cache ?? (cache = carregarCache<Estado>(ARQUIVO_CACHE, VERSAO_CACHE)))
+    : { versao: VERSAO_CACHE, arquivos: {} }
   let mudou = false
   for (const pasta of pastas) {
     const arquivos = [...listarJsonl(join(pasta, 'sessions')), ...listarJsonl(join(pasta, 'archived_sessions'))]
     for (const caminho of arquivos) {
       mudou =
         atualizarArquivo(
-          cache,
+          alvo,
           caminho,
           () => ({ sessao: caminho, modelo: 'codex', projeto: '(sem pasta)' }),
           (linha, arq, offsetLinha) => {
@@ -52,10 +55,10 @@ export function coletarCodex(pastas: string[]): Cache<Estado> {
               (linha.type === 'event_msg' && p.type === 'user_message') ||
               (linha.type === 'response_item' && p.type === 'message' && p.role === 'user')
             if (ehPedido) {
-              const pedido = textoUsuario(p).trim()
-              if (pedido && !pedido.startsWith('<')) {
+              const pedido = textoUsuario(p)
+              if (pedido) {
                 registrarAtividade(sessao, t)
-                if (!sessao.titulo) sessao.titulo = pedido.slice(0, 120)
+                if (!sessao.titulo) sessao.titulo = pedido
               }
               return
             }
@@ -78,6 +81,6 @@ export function coletarCodex(pastas: string[]): Cache<Estado> {
         ) || mudou
     }
   }
-  if (mudou) salvarCache(ARQUIVO_CACHE, cache)
-  return cache
+  if (mudou && persistir) salvarCache(ARQUIVO_CACHE, alvo)
+  return alvo
 }

@@ -261,10 +261,13 @@
     if (r.totais.sessoesSemTokens) avisos.push(t('semTokensNota', fmtNum(r.totais.sessoesSemTokens)))
     $('avisoUso').textContent = avisos.join(' ')
     $('avisoUso').hidden = !avisos.length
-    $('projetosIA').replaceChildren(...(r.projetos.filter((p) => p.ferramentas.length).map((p) => el('div', { class: 'ia-projeto' },
-      el('b', {}, nomeProjeto(p.nome)),
-      el('div', {}, ...p.ferramentas.map((a) => el('span', {}, el('i', { style: `background:${IAS[a.nome]?.cor ?? C.acc}`, 'aria-hidden': 'true' }), nomeIA(a.nome), ' ', el('span', { class: 'num' }, !a.tokens && a.sessoesSemTokens ? '—' : fmtTokens(a.tokens)))))
-    ))))
+    const projetosComIA = r.projetos.filter((p) => p.ferramentas.length)
+    $('projetosIA').replaceChildren(...(projetosComIA.length
+      ? projetosComIA.map((p) => el('div', { class: 'ia-projeto' },
+        el('b', {}, nomeProjeto(p.nome)),
+        el('div', {}, ...p.ferramentas.map((a) => el('span', {}, el('i', { style: `background:${IAS[a.nome]?.cor ?? C.acc}`, 'aria-hidden': 'true' }), nomeIA(a.nome), ' ', el('span', { class: 'num' }, !a.tokens && a.sessoesSemTokens ? '—' : fmtTokens(a.tokens)))))
+      ))
+      : [el('div', { class: 'vazio' }, t('nadaRegistrado'))]))
     const d = r.totais.tokensDetalhe
     $('tokensDetalhe').replaceChildren(...[['entradaTokens', d.entrada], ['saidaTokens', d.saida], ['escritaCache', d.escritaCache], ['leituraCache', d.leituraCache]].map(([rotulo, valor]) =>
       el('div', {}, el('span', {}, t(rotulo)), el('strong', { class: 'num' }, r.totais.tokens === 0 && r.totais.sessoesSemTokens ? '—' : fmtTokens(valor)))))

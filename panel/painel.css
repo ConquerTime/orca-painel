@@ -122,6 +122,7 @@ section[hidden] { display: none; }
 .cota-aviso { margin: 6px 0 0; color: var(--warn); background: #e0a4580d; border-radius: 7px; padding: 7px 9px; font-size: 11px; }
 .cota-aviso[hidden] { display: none; }
 .ia-projeto { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.ia-projeto:last-child { border-bottom: 0; }
 .ia-projeto > b { font-size: 12px; font-weight: 500; overflow-wrap: anywhere; }
 .ia-projeto > div { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; }
 .ia-projeto > div > span { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--mut); }

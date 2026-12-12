@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 import {
   atualizarDocumento,
   carregarCache,
+  extrairTituloPrompt,
   horario,
   numero,
   registrarAtividade,
@@ -140,13 +141,7 @@ export function lerMetaBancoAntigravity(caminhoDb: string): Map<string, MetaAnti
 }
 
 function primeiraLinhaUtil(conteudo: unknown): string {
-  if (typeof conteudo !== 'string') return ''
-  for (const linha of conteudo.split(/\r?\n/)) {
-    const limpa = linha.trim()
-    if (!limpa || limpa.startsWith('<')) continue
-    return limpa.slice(0, 120)
-  }
-  return ''
+  return extrairTituloPrompt(conteudo)
 }
 
 export function lerTranscricaoAntigravity(

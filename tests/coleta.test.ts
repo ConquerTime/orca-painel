@@ -10,9 +10,11 @@ import {
   lerMetaJsonAntigravity,
   lerTranscricaoAntigravity
 } from '../src/coleta/antigravity.ts'
+import { coletarClaude } from '../src/coleta/claude.ts'
+import { coletarCodex } from '../src/coleta/codex.ts'
 import { lerGemini } from '../src/coleta/gemini.ts'
-import { lerMetaCursor, lerTranscricaoCursor } from '../src/coleta/cursor.ts'
-import { atualizarDocumento, reunirColetas, type Cache, type EstadoArquivo, type RegistroUso, type Sessao } from '../src/coleta/leitor.ts'
+import { coletarCursor, lerMetaCursor, lerTranscricaoCursor } from '../src/coleta/cursor.ts'
+import { atualizarDocumento, extrairTituloPrompt, reunirColetas, type Cache, type EstadoArquivo, type RegistroUso, type Sessao } from '../src/coleta/leitor.ts'
 import { custoEstimado } from '../src/coleta/precos.ts'
 import { calcularPeriodo, montarRelatorio } from '../src/relatorio.ts'
 
@@ -299,6 +301,125 @@ test('coletarAntigravity descobre CLI + agy-sessions e deduplica conversas sobre
     assert.ok(rel.totais.custo > 0)
     assert.equal(custoEstimado('gemini-4-neon-high', { entrada: 400, saida: 100, escritaCache5m: 0, escritaCache1h: 0, leituraCache: 600 }), null)
     assert.ok((custoEstimado('gemini-2.5-pro', { entrada: 1_000_000, saida: 0, escritaCache5m: 0, escritaCache1h: 0, leituraCache: 0 }) ?? 0) === 1.25)
+  } finally {
+    rmSync(pasta, { recursive: true, force: true })
+  }
+})
+
+test('extrairTituloPrompt limpa wrappers XML de agentes sem vazar metadados', () => {
+  assert.equal(
+    extrairTituloPrompt('<manually_attached_skills>\n# Skill\n</manually_attached_skills>\n<timestamp>2026-12-12</timestamp>\n<user_query>\nCorrigir layout da aba Trabalho\n</user_query>'),
+    'Corrigir layout da aba Trabalho'
+  )
+  assert.equal(extrairTituloPrompt('<USER_REQUEST>Adicionar testes unitários</USER_REQUEST>'), 'Adicionar testes unitários')
+  assert.equal(
+    extrairTituloPrompt('<command-message>review</command-message>\n<command-name>/review</command-name>\n<command-args>PR 12</command-args>'),
+    '/review PR 12'
+  )
+  assert.equal(extrairTituloPrompt('<environment_context>\n<cwd>/dev/app</cwd>\n</environment_context>\nInvestigar títulos vazios'), 'Investigar títulos vazios')
+  assert.equal(extrairTituloPrompt('<local-command-stdout>ok</local-command-stdout>'), '')
+  assert.equal(extrairTituloPrompt('<system-reminder>interno</system-reminder>'), '')
+})
+
+test('Cursor extrai título de transcrições sem timestamp e com <user_query>', () => {
+  const pasta = mkdtempSync(join(tmpdir(), 'orca-cursor-titles-'))
+  try {
+    const metaDir = join(pasta, 'chats', 'bucket', 'conv-cursor-1')
+    const trDir = join(pasta, 'projects', 'hash-proj', 'agent-transcripts', 'conv-cursor-1')
+    mkdirSync(metaDir, { recursive: true })
+    mkdirSync(trDir, { recursive: true })
+
+    writeFileSync(
+      join(metaDir, 'meta.json'),
+      JSON.stringify({ schemaVersion: 1, cwd: '/dev/demo', hasConversation: true, createdAtMs: Date.parse(t), updatedAtMs: Date.parse(t) + 60_000 })
+    )
+    writeFileSync(
+      join(trDir, 'conv-cursor-1.jsonl'),
+      jsonl(
+        {
+          role: 'user',
+          message: {
+            content: [{ type: 'text', text: '<timestamp>2026-11-14T12:00:00Z</timestamp>\n<user_query>\nCorrigir títulos no painel\n</user_query>' }]
+          }
+        },
+        { role: 'assistant', message: { content: [{ type: 'text', text: 'Ok' }] } }
+      )
+    )
+
+    const coletado = coletarCursor([pasta], { usarCache: false })
+    const { sessoes } = reunirColetas([coletado])
+    assert.equal(sessoes.length, 1)
+    assert.equal(sessoes[0].titulo, 'Corrigir títulos no painel')
+    assert.equal(sessoes[0].p, 'demo')
+    assert.equal(new Set(sessoes[0].ts).size, 2)
+  } finally {
+    rmSync(pasta, { recursive: true, force: true })
+  }
+})
+
+test('Claude extrai títulos de custom-title, origem sdk, comandos e fallback agent-name', () => {
+  const pasta = mkdtempSync(join(tmpdir(), 'orca-claude-titles-'))
+  try {
+    const proj = join(pasta, 'projects', 'demo')
+    mkdirSync(proj, { recursive: true })
+
+    writeFileSync(
+      join(proj, 's1.jsonl'),
+      jsonl(
+        { type: 'user', sessionId: 's1', cwd: '/dev/demo', timestamp: t, origin: { kind: 'sdk' }, message: { content: 'Corrigir prompt SDK' } },
+        { type: 'assistant', sessionId: 's1', cwd: '/dev/demo', timestamp: t, message: { id: 'm1', model: 'claude-sonnet-4-6', usage: { input_tokens: 10, output_tokens: 5 } } }
+      )
+    )
+    writeFileSync(
+      join(proj, 's2.jsonl'),
+      jsonl(
+        { type: 'user', sessionId: 's2', cwd: '/dev/demo', timestamp: t, message: { content: '<command-message>plan</command-message><command-name>/plan</command-name>' } },
+        { type: 'custom-title', sessionId: 's2', customTitle: 'Título personalizado' }
+      )
+    )
+    writeFileSync(
+      join(proj, 's3.jsonl'),
+      jsonl(
+        { type: 'agent-name', sessionId: 's3', agentName: 'Agente revisor' },
+        { type: 'assistant', sessionId: 's3', cwd: '/dev/demo', timestamp: t, message: { id: 'm3', model: 'claude-sonnet-4-6', usage: { input_tokens: 10, output_tokens: 5 } } }
+      )
+    )
+
+    const coletado = coletarClaude([pasta], { usarCache: false })
+    const { sessoes } = reunirColetas([coletado])
+    const porId = new Map(sessoes.map((s) => [s.id, s]))
+    assert.equal(porId.get('s1')?.titulo, 'Corrigir prompt SDK')
+    assert.equal(porId.get('s2')?.titulo, 'Título personalizado')
+    assert.equal(porId.get('s3')?.titulo, 'Agente revisor')
+  } finally {
+    rmSync(pasta, { recursive: true, force: true })
+  }
+})
+
+test('Codex extrai título mesmo quando o prompt vem precedido por bloco XML de contexto', () => {
+  const pasta = mkdtempSync(join(tmpdir(), 'orca-codex-titles-'))
+  try {
+    const sessDir = join(pasta, 'sessions')
+    mkdirSync(sessDir, { recursive: true })
+    writeFileSync(
+      join(sessDir, 'c1.jsonl'),
+      jsonl(
+        { type: 'session_meta', timestamp: t, payload: { id: 'codex-1', cwd: '/dev/demo' } },
+        {
+          type: 'response_item',
+          timestamp: t,
+          payload: {
+            type: 'message',
+            role: 'user',
+            content: [{ type: 'input_text', text: '<environment_context>\n<cwd>/dev/demo</cwd>\n</environment_context>\nAtualizar cabeçalho' }]
+          }
+        }
+      )
+    )
+    const coletado = coletarCodex([pasta], { usarCache: false })
+    const { sessoes } = reunirColetas([coletado])
+    assert.equal(sessoes.length, 1)
+    assert.equal(sessoes[0].titulo, 'Atualizar cabeçalho')
   } finally {
     rmSync(pasta, { recursive: true, force: true })
   }
